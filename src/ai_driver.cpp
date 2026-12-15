@@ -73,9 +73,12 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     const float targetSpeed = std::min({g_Settings.speedLimitKmh, styleCap, kBetaSpeedCapKmh});
     const float speed = vehicle->GetSpeedKmh();
 
-    // Conservative first-game-test profile: brake for sharp turns and overspeed.
-    const bool shouldBrake = std::fabs(angle) > kBrakeAngleRadians || speed > targetSpeed + 2.0f;
-    pad->NewState.ButtonCross = shouldBrake ? 0 : 255;
+    // Do not deadlock at a sharp initial heading: a stationary car must still creep forward
+    // so its steering can align with the selected road node. Brake only once moving quickly.
+    const bool overspeed = speed > targetSpeed + 2.0f;
+    const bool sharpTurn = std::fabs(angle) > 1.35f;
+    const bool shouldBrake = overspeed || (sharpTurn && speed > 12.0f);
+    pad->NewState.ButtonCross = shouldBrake ? 0 : (sharpTurn ? 112 : 255);
     pad->NewState.ButtonSquare = shouldBrake ? 255 : 0;
 }
 }
