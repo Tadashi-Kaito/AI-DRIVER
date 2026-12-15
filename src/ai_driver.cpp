@@ -1,6 +1,8 @@
 #include "ai_driver.h"
+#include "road_navigation.h"
 
 #include <algorithm>
+#include <cmath>
 #include <mod/amlmod.h>
 #include <mod/config.h>
 #include <mod/logger.h>
@@ -10,6 +12,9 @@
 namespace {
 AIDriver::Settings g_Settings{};
 CVehicle *g_LastVehicle = nullptr;
+CNodeAddress g_RouteNode{};
+CVector g_RouteTarget{};
+bool g_HasRouteTarget = false;
 Config *g_Config = nullptr;
 ConfigEntry *g_SpeedLimit = nullptr;
 ConfigEntry *g_DrivingStyle = nullptr;
@@ -66,17 +71,34 @@ void Update() {
 
     if (vehicle != g_LastVehicle) {
         g_LastVehicle = vehicle;
-        logger->Info("AI Driver: player vehicle detected; route/control backend not enabled yet");
+        g_RouteNode.Clear();
+        g_HasRouteTarget = false;
+        logger->Info("AI Driver: player vehicle detected");
     }
 
-    // Safety lock: this milestone does not inject throttle, brake, or steering.
-    // Control takeover remains disabled until path navigation and input timing
-    // are validated on both supported game builds.
+    if (!g_HasRouteTarget) {
+        g_HasRouteTarget = RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode);
+        if (g_HasRouteTarget)
+            logger->Info("AI Driver: vehicle road graph target acquired");
+        return;
+    }
+
+    const CVector position = vehicle->GetPosition();
+    const float dx = g_RouteTarget.x - position.x;
+    const float dy = g_RouteTarget.y - position.y;
+    const float dz = g_RouteTarget.z - position.z;
+    if ((dx * dx + dy * dy + dz * dz) < 64.0f)
+        g_HasRouteTarget = RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode);
+
+    // Safety lock remains active: route targets are calculated, but no
+    // throttle, brake, handbrake, or steering input is injected yet.
 }
 
 void Shutdown() {
     g_Settings.enabled = false;
     g_LastVehicle = nullptr;
+    g_RouteNode.Clear();
+    g_HasRouteTarget = false;
     if (g_Config)
         g_Config->Save();
 }
