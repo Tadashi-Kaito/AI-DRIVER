@@ -174,6 +174,26 @@ void Update() {
     if (!g_HasRouteTarget)
         return;
 
+    // Reject path nodes that are behind or almost perpendicular to the car.
+    // A bad nearest-node result can otherwise command a hard U-turn while
+    // the vehicle is stationary, making the first acceleration look broken.
+    {
+        const CVector position = vehicle->GetPosition();
+        const CVector forward = vehicle->GetTopDirection();
+        const float dx = g_RouteTarget.x - position.x;
+        const float dy = g_RouteTarget.y - position.y;
+        const float targetLength = std::sqrt(dx * dx + dy * dy);
+        const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
+        if (targetLength > 0.5f && forwardLength > 0.001f) {
+            const float alignment =
+                (forward.x * dx + forward.y * dy) / (forwardLength * targetLength);
+            if (alignment < 0.15f) {
+                setForwardFallback();
+                logger->Info("AI Driver: rejected backward road node; forward drive fallback active");
+            }
+        }
+    }
+
     const CVector position = vehicle->GetPosition();
     const float dx = g_RouteTarget.x - position.x;
     const float dy = g_RouteTarget.y - position.y;
