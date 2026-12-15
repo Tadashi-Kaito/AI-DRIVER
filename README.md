@@ -9,6 +9,7 @@ AML plugin project for GTA San Andreas Android.
 ## Menu
 - Floating launcher and ImGui settings menu
 - AI ON/OFF, speed limit (20–200 km/h), driving style
+- Right-lane preference toggle (approximate road-width-based offset)
 - Settings saved to `AI-Driver.ini`
 
 ## Current navigation beta
@@ -24,7 +25,7 @@ AML plugin project for GTA San Andreas Android.
 
 ## Not implemented / not verified
 
-This is not yet a complete autonomous driving system. Traffic, pedestrian and obstacle avoidance, traffic-light compliance, right-lane bias, overtaking, stuck recovery and motorcycle-specific handling are not implemented. Runtime behavior and the road-node ordering must still be verified in GTA SA Android on a real device. A successful native build only confirms compilation and packaging; it does not prove in-game driving works.
+This is not yet a complete autonomous driving system. Traffic, pedestrian and obstacle avoidance, traffic-light compliance, overtaking, stuck recovery and motorcycle-specific handling are not implemented. Right-lane preference is a small approximate offset from the road path, not full lane-graph selection. Runtime behavior and the road-node ordering must still be verified in GTA SA Android on a real device. A successful native build only confirms compilation and packaging; it does not prove in-game driving works.
 
 ## Build and installation
 
