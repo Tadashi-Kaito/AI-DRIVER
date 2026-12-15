@@ -245,6 +245,9 @@ void Update() {
     CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
     if (!player || vehicle->m_pDriver != player) {
         ReleaseVehicleControl();
+        ReleasePathAreas();
+        g_HadWaypoint = false;
+        g_RouteNode.Clear();
         return;
     }
 
