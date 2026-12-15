@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 #include <plugin-sdk/gta_base/Vector.h>
 #include <plugin-sdk/game_sa/base/Lists.h>
 
