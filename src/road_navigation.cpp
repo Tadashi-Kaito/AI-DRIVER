@@ -78,16 +78,6 @@ bool GetNextRoadTarget(CVehicle *vehicle, const CVector &destination, CVector &t
         if (Distance2D(candidate, position) < 7.0f)
             continue;
 
-        const float dx = candidate.x - position.x;
-        const float dy = candidate.y - position.y;
-        const float length = std::sqrt(dx * dx + dy * dy);
-        if (length < 0.001f)
-            continue;
-
-        const float alignment = (forward.x * dx + forward.y * dy) / (forwardLength * length);
-        if (alignment < -0.25f)
-            continue;
-
         target = candidate;
         currentNode = route[i];
         return true;
