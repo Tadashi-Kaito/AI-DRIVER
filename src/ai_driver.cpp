@@ -19,6 +19,7 @@ CVector g_RouteTarget{};
 bool g_HasRouteTarget = false;
 bool g_HadWaypoint = false;
 bool g_ControlApplied = false;
+bool g_PathAreasRequested = false;
 CVector g_WaypointTarget{};
 Config *g_Config = nullptr;
 ConfigEntry *g_SpeedLimit = nullptr;
@@ -61,6 +62,28 @@ float Clamp(float value, float low, float high) {
     return std::max(low, std::min(value, high));
 }
 
+void ReleasePathAreas() {
+    if (g_PathAreasRequested) {
+        ThePaths.ReleaseRequestedNodes();
+        g_PathAreasRequested = false;
+    }
+}
+
+void RequestPathAreas(const CVector &start, const CVector &destination) {
+    ReleasePathAreas();
+
+    // GTA streams road-path sectors separately from world geometry. Request
+    // the corridor once when the waypoint changes so DoPathSearch can see
+    // intermediate sectors instead of only the area around the player.
+    constexpr float kPathMargin = 180.0f;
+    const float minX = Clamp(std::min(start.x, destination.x) - kPathMargin, -3000.0f, 3000.0f);
+    const float maxX = Clamp(std::max(start.x, destination.x) + kPathMargin, -3000.0f, 3000.0f);
+    const float minY = Clamp(std::min(start.y, destination.y) - kPathMargin, -3000.0f, 3000.0f);
+    const float maxY = Clamp(std::max(start.y, destination.y) + kPathMargin, -3000.0f, 3000.0f);
+    ThePaths.MakeRequestForNodesToBeLoaded(minX, maxX, minY, maxY);
+    g_PathAreasRequested = true;
+}
+
 
 bool FindMapWaypoint(CVector &position) {
     tRadarTrace *traces = CRadar::ms_RadarTrace;
@@ -87,6 +110,9 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
     if (!player || vehicle->m_pDriver != player) {
         ReleaseVehicleControl();
+        ReleasePathAreas();
+        g_HadWaypoint = false;
+        g_RouteNode.Clear();
         return;
     }
 
@@ -200,14 +226,19 @@ void SaveSettings() {
 void Update() {
     if (!g_Settings.enabled) {
         ReleaseVehicleControl();
+        ReleasePathAreas();
+        g_HadWaypoint = false;
+        g_RouteNode.Clear();
         return;
     }
 
     CVehicle *vehicle = FindPlayerVehicle ? FindPlayerVehicle(-1, false) : nullptr;
     if (!IsSupportedVehicle(vehicle)) {
         ReleaseVehicleControl();
+        ReleasePathAreas();
         g_LastVehicle = nullptr;
         g_HadWaypoint = false;
+        g_RouteNode.Clear();
         return;
     }
 
@@ -235,15 +266,18 @@ void Update() {
         const bool markerChanged = !g_HadWaypoint ||
             (markerDx * markerDx + markerDy * markerDy) > 100.0f;
         if (markerChanged) {
+            ReleaseVehicleControl();
             g_WaypointTarget = waypoint;
             g_RouteNode.Clear();
             g_HasRouteTarget = false;
-            logger->Info("AI Driver: map waypoint detected; calculating road route");
+            RequestPathAreas(vehicle->GetPosition(), waypoint);
+            logger->Info("AI Driver: map waypoint detected; requesting road-path sectors");
         }
         g_HadWaypoint = true;
     } else if (g_HadWaypoint) {
         g_HadWaypoint = false;
-        g_HasRouteTarget = false;
+        ReleaseVehicleControl();
+        ReleasePathAreas();
         g_RouteNode.Clear();
         logger->Info("AI Driver: map waypoint cleared");
     }
@@ -251,6 +285,14 @@ void Update() {
     // Do not drive blindly when the map waypoint is absent. This also prevents
     // the previous forward-only fallback from moving the car without a goal.
     if (!hasWaypoint) {
+        ReleaseVehicleControl();
+        ReleasePathAreas();
+        return;
+    }
+
+    // Do not steer against a partial path graph while requested sectors are
+    // still streaming in. This is checked cheaply each frame.
+    if (g_PathAreasRequested && !ThePaths.HaveRequestedNodesBeenLoaded()) {
         ReleaseVehicleControl();
         return;
     }
@@ -293,6 +335,7 @@ void Update() {
 
 void Shutdown() {
     ReleaseVehicleControl();
+    ReleasePathAreas();
     g_Settings.enabled = false;
     g_LastVehicle = nullptr;
     g_RouteNode.Clear();
