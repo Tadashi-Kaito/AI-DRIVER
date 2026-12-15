@@ -6,6 +6,7 @@
 #include <mod/amlmod.h>
 #include <mod/config.h>
 #include <mod/logger.h>
+#include <plugin-sdk/game_sa/engine/Pad.h>
 #include <plugin-sdk/game_sa/entity/PlayerPed.h>
 #include <plugin-sdk/game_sa/entity/Vehicle.h>
 
@@ -20,8 +21,62 @@ ConfigEntry *g_SpeedLimit = nullptr;
 ConfigEntry *g_DrivingStyle = nullptr;
 ConfigEntry *g_RightLane = nullptr;
 
+constexpr float kBetaSpeedCapKmh = 40.0f;
+constexpr float kBrakeAngleRadians = 0.95f;
+
 bool IsSupportedVehicle(CVehicle *vehicle) {
     return vehicle && IsVehiclePointerValid(vehicle);
+}
+
+float Clamp(float value, float low, float high) {
+    return std::max(low, std::min(value, high));
+}
+
+void ApplyRoadFollowControl(CVehicle *vehicle) {
+    if (!vehicle || !g_HasRouteTarget)
+        return;
+
+    CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
+    if (!player || vehicle->m_pDriver != player)
+        return;
+
+    CPad *pad = CPad::GetPad(0);
+    if (!pad)
+        return;
+
+    const CVector position = vehicle->GetPosition();
+    const CVector forward = vehicle->GetTopDirection();
+    const float dx = g_RouteTarget.x - position.x;
+    const float dy = g_RouteTarget.y - position.y;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    if (distance < 0.5f)
+        return;
+
+    const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
+    if (forwardLength < 0.001f)
+        return;
+
+    const float fx = forward.x / forwardLength;
+    const float fy = forward.y / forwardLength;
+    const float tx = dx / distance;
+    const float ty = dy / distance;
+    const float cross = fx * ty - fy * tx;
+    const float dot = Clamp(fx * tx + fy * ty, -1.0f, 1.0f);
+    const float angle = std::atan2(cross, dot);
+
+    // CControllerState axes are signed -128..128. Positive X steers right.
+    const float steer = Clamp(-angle / 0.75f, -1.0f, 1.0f);
+    pad->NewState.LeftStickX = static_cast<i16>(steer * 112.0f);
+
+    const float styleCap = g_Settings.style == Style::Relaxed ? 25.0f :
+                           g_Settings.style == Style::Aggressive ? 40.0f : 32.0f;
+    const float targetSpeed = std::min({g_Settings.speedLimitKmh, styleCap, kBetaSpeedCapKmh});
+    const float speed = vehicle->GetSpeedKmh();
+
+    // Conservative first-game-test profile: brake for sharp turns and overspeed.
+    const bool shouldBrake = std::fabs(angle) > kBrakeAngleRadians || speed > targetSpeed + 2.0f;
+    pad->NewState.ButtonCross = shouldBrake ? 0 : 255;
+    pad->NewState.ButtonSquare = shouldBrake ? 255 : 0;
 }
 }
 
@@ -32,7 +87,6 @@ void Initialize() {
     if (g_Config)
         return;
 
-    // AML stores this INI in the mod's configuration directory.
     g_Config = new Config("AI-Driver.ini");
     g_SpeedLimit = g_Config->Bind("SpeedLimitKmh", 80.0f, "Driving");
     g_DrivingStyle = g_Config->Bind("Style", 1, "Driving");
@@ -41,8 +95,6 @@ void Initialize() {
     g_Settings.speedLimitKmh = std::clamp(g_SpeedLimit->GetFloat(), 20.0f, 200.0f);
     g_Settings.style = static_cast<Style>(std::clamp(g_DrivingStyle->GetInt(), 0, 2));
     g_Settings.rightLane = g_RightLane->GetBool();
-
-    // Never resume vehicle control automatically after a game restart.
     g_Settings.enabled = false;
     logger->Info("AI Driver: configuration loaded");
 }
@@ -66,6 +118,7 @@ void Update() {
     CVehicle *vehicle = FindPlayerVehicle ? FindPlayerVehicle(-1, false) : nullptr;
     if (!IsSupportedVehicle(vehicle)) {
         g_LastVehicle = nullptr;
+        g_HasRouteTarget = false;
         return;
     }
 
@@ -79,7 +132,7 @@ void Update() {
     if (!g_HasRouteTarget) {
         g_HasRouteTarget = RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode);
         if (g_HasRouteTarget)
-            logger->Info("AI Driver: vehicle road graph target acquired");
+            logger->Info("AI Driver: road target acquired; beta control active");
         return;
     }
 
@@ -87,11 +140,13 @@ void Update() {
     const float dx = g_RouteTarget.x - position.x;
     const float dy = g_RouteTarget.y - position.y;
     const float dz = g_RouteTarget.z - position.z;
-    if ((dx * dx + dy * dy + dz * dz) < 64.0f)
+    if ((dx * dx + dy * dy + dz * dz) < 64.0f) {
         g_HasRouteTarget = RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode);
+        if (!g_HasRouteTarget)
+            return;
+    }
 
-    // Safety lock remains active: route targets are calculated, but no
-    // throttle, brake, handbrake, or steering input is injected yet.
+    ApplyRoadFollowControl(vehicle);
 }
 
 void Shutdown() {
