@@ -111,7 +111,7 @@ bool FindObstacleAhead(CVehicle *vehicle, float &nearestAhead) {
     i16 count = 0;
     const CVector position = vehicle->GetPosition();
     CWorld::FindObjectsInRange(position, 22.0f, true, &count, 32, nearby,
-                               true, true, true, true, false);
+                               false, true, true, true, false);
 
     const CVector forward = vehicle->GetAtDirection();
     const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
