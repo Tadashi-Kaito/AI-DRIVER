@@ -132,21 +132,46 @@ void Update() {
         logger->Info("AI Driver: player vehicle detected");
     }
 
+    // Prefer the game's vehicle path graph. If it is not loaded around the
+    // player (interiors, unusual maps, streaming transition), use a short
+    // forward target so the controller still produces throttle/steering input
+    // instead of silently doing nothing.
+    const auto setForwardFallback = [&]() {
+        const CVector position = vehicle->GetPosition();
+        const CVector forward = vehicle->GetTopDirection();
+        const float length = std::sqrt(forward.x * forward.x + forward.y * forward.y);
+        if (length < 0.001f) {
+            g_HasRouteTarget = false;
+            return;
+        }
+        g_RouteTarget.x = position.x + (forward.x / length) * 35.0f;
+        g_RouteTarget.y = position.y + (forward.y / length) * 35.0f;
+        g_RouteTarget.z = position.z;
+        g_HasRouteTarget = true;
+    };
+
     if (!g_HasRouteTarget) {
-        g_HasRouteTarget = RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode);
-        if (g_HasRouteTarget)
+        if (RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode)) {
+            g_HasRouteTarget = true;
             logger->Info("AI Driver: road target acquired; beta control active");
-        return;
+        } else {
+            setForwardFallback();
+            logger->Info("AI Driver: road graph unavailable; forward fallback active");
+        }
     }
+
+    if (!g_HasRouteTarget)
+        return;
 
     const CVector position = vehicle->GetPosition();
     const float dx = g_RouteTarget.x - position.x;
     const float dy = g_RouteTarget.y - position.y;
     const float dz = g_RouteTarget.z - position.z;
     if ((dx * dx + dy * dy + dz * dz) < 64.0f) {
-        g_HasRouteTarget = RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode);
-        if (!g_HasRouteTarget)
-            return;
+        if (RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode))
+            g_HasRouteTarget = true;
+        else
+            setForwardFallback();
     }
 
     ApplyRoadFollowControl(vehicle);
