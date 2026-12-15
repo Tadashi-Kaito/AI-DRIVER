@@ -30,7 +30,7 @@ float Distance2D(const CVector &a, const CVector &b) {
 
 namespace RoadNavigation {
 bool GetNextRoadTarget(CVehicle *vehicle, const CVector &destination, CVector &target,
-                       CNodeAddress &currentNode) {
+                       CNodeAddress &currentNode, bool preferRightLane) {
     if (!vehicle)
         return false;
 
@@ -74,9 +74,32 @@ bool GetNextRoadTarget(CVehicle *vehicle, const CVector &destination, CVector &t
         if (!node)
             continue;
 
-        const CVector candidate = node->GetNodeCoors();
+        CVector candidate = node->GetNodeCoors();
         if (Distance2D(candidate, position) < 7.0f)
             continue;
+
+        if (preferRightLane) {
+            CVector previous = position;
+            const CNodeAddress previousAddress = i > 0 ? route[i - 1] : currentNode;
+            if (IsLoadedVehicleNode(paths, previousAddress)) {
+                if (CPathNode *previousNode = paths.GetPathNode(previousAddress))
+                    previous = previousNode->GetNodeCoors();
+            }
+
+            const float dx = candidate.x - previous.x;
+            const float dy = candidate.y - previous.y;
+            const float length = std::sqrt(dx * dx + dy * dy);
+            if (length > 0.001f) {
+                // Vehicle path nodes are road-centre targets. Bias the target
+                // a small distance to the right of the path direction; scale
+                // with the node's encoded road width and cap the offset so
+                // narrow streets do not push the car off the pavement.
+                const float roadWidth = static_cast<float>(node->m_nPathWidth) / 16.0f;
+                const float laneOffset = std::max(1.0f, std::min(2.5f, roadWidth * 0.25f));
+                candidate.x += (dy / length) * laneOffset;
+                candidate.y -= (dx / length) * laneOffset;
+            }
+        }
 
         target = candidate;
         currentNode = route[i];
