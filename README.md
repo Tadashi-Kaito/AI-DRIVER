@@ -29,7 +29,7 @@ AML plugin project for GTA San Andreas Android.
 
 ## Not implemented / not verified
 
-This is not yet a complete autonomous driving system. Basic stopping for objects in the forward corridor is implemented, but steering around obstacles, safe overtaking, traffic-light compliance, stuck recovery and motorcycle-specific handling are not implemented. Right-lane preference is a small approximate offset from the road path, not full lane-graph selection. Runtime behavior and the road-node ordering must still be verified in GTA SA Android on a real device. A successful native build only confirms compilation and packaging; it does not prove in-game driving works.
+This is not yet a complete autonomous driving system. Steering around obstacles and safe overtaking are not implemented. Traffic-light stopping is basic and has not been verified in-game. Stuck recovery currently means recalculating the road route after 6 seconds without progress; it does not perform a reverse manoeuvre. Bike/BMX support is basic, without advanced balancing. Right-lane preference is a small approximate offset from the road path, not full lane-graph selection. Runtime behavior and road-node ordering must still be verified in GTA SA Android on a real device. A successful native build only confirms compilation and packaging; it does not prove in-game driving works.
 
 ## Build and installation
 
