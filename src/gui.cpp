@@ -15,7 +15,7 @@ void DrawMenu(float scale) {
                             ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
 
     if (ImGui::Begin("AI Driver - by DamzMods", &g_Open, ImGuiWindowFlags_NoCollapse)) {
-        ImGui::TextDisabled("Autonomous driving prototype");
+        ImGui::TextDisabled("Road-following beta test");
         ImGui::Separator();
 
         bool changed = false;
@@ -37,7 +37,7 @@ void DrawMenu(float scale) {
             AIDriver::SaveSettings();
 
         ImGui::Separator();
-        ImGui::TextWrapped("Vehicle control remains safety-locked until road navigation and input timing are validated for this game build.");
+        ImGui::TextWrapped("BETA: experimental road-node steering. Test only on an empty, open road. Speed is temporarily capped at 40 km/h. Waypoint routing, traffic/pedestrian avoidance, traffic lights and stuck recovery are not implemented yet. Turn AI Driver OFF immediately to return control.");
         if (ImGui::Button("Close", ImVec2(-1.0f, 42.0f * scale)))
             g_Open = false;
     }
