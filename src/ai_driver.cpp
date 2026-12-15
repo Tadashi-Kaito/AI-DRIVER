@@ -39,10 +39,17 @@ void ReleaseVehicleControl() {
     // AI is OFF would suppress the player's normal manual driving input.
     if (g_ControlApplied && IsSupportedVehicle(g_LastVehicle)) {
         CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
-        if (!player || g_LastVehicle->m_pDriver == player) {
+        if (!player || !g_LastVehicle->m_pDriver || g_LastVehicle->m_pDriver == player) {
             g_LastVehicle->m_fGasPedal = 0.0f;
             g_LastVehicle->m_fBreakPedal = 0.0f;
             g_LastVehicle->m_fSteerAngle = 0.0f;
+            if (player && g_LastVehicle->m_pDriver == player) {
+                if (CPad *pad = CPad::GetPad(0)) {
+                    pad->NewState.LeftStickX = 0;
+                    pad->NewState.ButtonCross = 0;
+                    pad->NewState.ButtonSquare = 0;
+                }
+            }
         }
     }
     g_ControlApplied = false;
@@ -199,6 +206,7 @@ void Update() {
     }
 
     if (vehicle != g_LastVehicle) {
+        ReleaseVehicleControl();
         g_LastVehicle = vehicle;
         g_RouteNode.Clear();
         g_HasRouteTarget = false;
