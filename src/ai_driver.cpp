@@ -307,12 +307,12 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
         const bool stopForLight = lightState == LIGHT_RED ||
             (lightState == LIGHT_YELLOW && distanceToStopLine > stoppingDistance + 2.0f);
         if (stopForLight) {
+            throttle = 0.0f;
             if (distanceToStopLine < stoppingDistance) {
                 const float urgency = (stoppingDistance - distanceToStopLine) / 8.0f;
-                throttle = 0.0f;
                 brake = std::max(brake, Clamp(0.35f + urgency * 0.65f, 0.35f, 1.0f));
             } else {
-                throttle = std::min(throttle, 0.20f);
+                brake = std::max(brake, 0.25f);
             }
         }
     }
