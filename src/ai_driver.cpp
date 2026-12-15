@@ -403,6 +403,7 @@ void Update() {
         ReleasePathAreas();
         g_HadWaypoint = false;
         g_RouteNode.Clear();
+        g_ProgressInitialized = false;
         return;
     }
 
@@ -423,6 +424,7 @@ void Update() {
         ReleasePathAreas();
         g_HadWaypoint = false;
         g_RouteNode.Clear();
+        g_ProgressInitialized = false;
         return;
     }
 
@@ -432,6 +434,7 @@ void Update() {
         g_RouteNode.Clear();
         g_HasRouteTarget = false;
         g_HadWaypoint = false;
+        g_ProgressInitialized = false;
         logger->Info("AI Driver: player vehicle detected");
     }
 
@@ -458,6 +461,7 @@ void Update() {
         ReleaseVehicleControl();
         ReleasePathAreas();
         g_RouteNode.Clear();
+        g_ProgressInitialized = false;
         logger->Info("AI Driver: map waypoint cleared");
     }
 
@@ -466,6 +470,7 @@ void Update() {
     if (!hasWaypoint) {
         ReleaseVehicleControl();
         ReleasePathAreas();
+        g_ProgressInitialized = false;
         return;
     }
 
