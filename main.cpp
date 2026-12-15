@@ -6,16 +6,17 @@
 #include "src/ai_driver.h"
 #include "src/gui.h"
 
-MYMOD(damz.ai.driver, AIDriver, 0.1, DamzMods)
+MYMOD(damz.ai.driver, AIDriver, 0.2, DamzMods)
 
 ON_MOD_LOAD() {
     logger->SetTag("AI Driver - DamzMods");
     logger->Info("AI Driver - by DamzMods loading");
 
+    AIDriver::Initialize();
     ImGui_ImplRenderWare_Init(Gui::Draw);
     Events::gameProcessEvent += AIDriver::Update;
     Events::shutdownRwEvent += Gui::Shutdown;
     Events::shutdownRwEvent += AIDriver::Shutdown;
 
-    logger->Info("AI Driver - by DamzMods initialized (prototype)");
+    logger->Info("AI Driver - by DamzMods initialized (configuration milestone)");
 }
