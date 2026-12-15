@@ -3,27 +3,31 @@
 AML plugin project for GTA San Andreas Android.
 
 ## Targets
-- GTA SA Android 2.00 (ARMv7 / `armeabi-v7a`)
-- GTA SA Android 2.10 (ARM64 / `arm64-v8a`)
+- GTA SA Android 2.00 (ARMv7 / armeabi-v7a)
+- GTA SA Android 2.10 (ARM64 / arm64-v8a)
 
-## Planned controls
-- Floating in-game launcher and touch-friendly ImGui menu
-- AI ON/OFF, speed limit (20–200 km/h, default 80), driving style
-- Right-lane preference, saved configuration
-- Cars and motorcycles
+## Menu
+- Floating launcher and ImGui settings menu
+- AI ON/OFF, speed limit (20–200 km/h), driving style
+- Right-lane preference and saved configuration
 
-## Implementation status
+## Current test build
 
-This repository was initially empty. The first implementation milestone is the AML/ImGui application shell and a reproducible dual-ABI build workflow. It is **not yet a finished autonomous-driving mod**.
+The plugin now has an **experimental low-speed road-following controller**:
+- Finds a nearby loaded vehicle-road node and requests wandering successor nodes.
+- Uses the player vehicle's forward direction to calculate steering toward the current road target.
+- Applies accelerator/brake and steering only when the player is the vehicle's driver.
+- AI is OFF by default after startup; enable it manually in the menu.
+- Temporary test speed cap: 40 km/h (style caps are lower for Relaxed and Normal).
 
-The driving system must be integrated against the exact mobile game ABI and validated in-game before it can safely control player input. The route planner is deliberately read-only until control timing and input APIs are verified. A first read-only road-navigation layer now queries the game's vehicle path graph, finds a nearby loaded road node, and requests a successor node for roaming. It does not yet steer the vehicle. Waypoint routing, traffic-light behavior, collision avoidance, safe overtaking, stuck recovery and motorcycle-specific handling remain pending. They must not be represented as complete until implemented and tested.
+**Important limitations:** this is an early road-following test, not a complete self-driving system. It does not yet detect or avoid traffic, pedestrians or obstacles; obey traffic lights; follow map waypoints; safely overtake; recover from a jam; or provide validated motorcycle handling. Test only on a clear, open road, at low speed, and turn AI OFF immediately if steering behaves unexpectedly. Game testing is still required to verify input timing and handling on both Android ABIs.
 
 ## Build
 
-GitHub Actions checks out the AML Android plugin base project, overlays this repository's plugin sources, and builds both ABIs with Android NDK r27c. Downloadable libraries are published as workflow artifacts after a successful build.
+GitHub Actions builds both ABIs with Android NDK r27c. Successful builds publish downloadable .so libraries as workflow artifacts.
 
 ## Installation
 
-Copy the ABI-matching `.so` into the AML mods directory. Do not install an ARM64 library into a 32-bit game or vice versa.
+Download the artifact for the current successful workflow run, extract it, and install only the matching ABI library into AML mods. Never install ARM64 into a 32-bit game or ARMv7 into a 64-bit game.
 
 Author: **DamzMods**
