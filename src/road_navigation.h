@@ -9,5 +9,6 @@
 class CVehicle;
 
 namespace RoadNavigation {
-bool GetNextRoadTarget(CVehicle *vehicle, const CVector &destination, CVector &target, CNodeAddress &currentNode);
+bool GetNextRoadTarget(CVehicle *vehicle, const CVector &destination, CVector &target,
+                       CNodeAddress &currentNode, bool preferRightLane);
 }
