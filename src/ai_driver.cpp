@@ -41,7 +41,7 @@ bool FindMapWaypoint(CVector &position) {
     if (!traces)
         return false;
 
-    for (int i = 0; i < 250; ++i) {
+    for (unsigned int i = 0; i < MAX_RADAR_TRACES; ++i) {
         const tRadarTrace &trace = traces[i];
         if (trace.m_bInUse && trace.m_nBlipType == BLIP_COORD &&
             trace.m_nRadarSprite == RADAR_SPRITE_WAYPOINT) {
@@ -65,7 +65,7 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
         return;
 
     const CVector position = vehicle->GetPosition();
-    const CVector forward = vehicle->GetTopDirection();
+    const CVector forward = vehicle->GetAtDirection();
     const float dx = g_RouteTarget.x - position.x;
     const float dy = g_RouteTarget.y - position.y;
     const float distance = std::sqrt(dx * dx + dy * dy);
@@ -197,7 +197,7 @@ void Update() {
 
     const auto setForwardFallback = [&]() {
         const CVector position = vehicle->GetPosition();
-        const CVector forward = vehicle->GetTopDirection();
+        const CVector forward = vehicle->GetAtDirection();
         const float length = std::sqrt(forward.x * forward.x + forward.y * forward.y);
         if (length < 0.001f) {
             g_HasRouteTarget = false;
