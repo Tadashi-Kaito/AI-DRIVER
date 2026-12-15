@@ -59,7 +59,7 @@ bool GetNextRoadTarget(CVehicle *vehicle, const CVector &destination, CVector &t
     if (routeCount <= 0)
         return false;
 
-    const CVector forward = vehicle->GetTopDirection();
+    const CVector forward = vehicle->GetAtDirection();
     const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
     if (forwardLength < 0.001f)
         return false;
