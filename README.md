@@ -15,11 +15,11 @@ AML plugin project for GTA San Andreas Android.
 
 - Requires a map waypoint and the player must be in the driver seat.
 - Reads the active map waypoint from GTA's radar traces.
-- Requests a route through GTA's vehicle road graph and steers toward successive road nodes.
+- Requests the road-path sectors along the current-position-to-waypoint corridor, waits until they are loaded, then requests a route through GTA's vehicle road graph and steers toward successive road nodes.
 - If no road route is available, direct steering is allowed only for the final 35 metres; otherwise the controller waits instead of driving blindly across the map.
 - Stops near the waypoint (10 metre arrival radius).
 - AI is OFF by default.
-- When AI is disabled, the waypoint is missing, or the player no longer drives the vehicle, the plugin releases its direct gas, brake and steering commands.
+- When AI is disabled, the waypoint is missing, or the player no longer drives the vehicle, the plugin releases its direct gas, brake and steering commands and releases its requested path sectors.
 - Temporary test speed cap: 40 km/h. Style caps are 25 km/h (Santai), 32 km/h (Normal), and 40 km/h (Agresif).
 
 ## Not implemented / not verified
