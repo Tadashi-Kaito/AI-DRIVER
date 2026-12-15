@@ -240,20 +240,24 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
 
     const float fx = forward.x / forwardLength;
     const float fy = forward.y / forwardLength;
+    const bool isBike = vehicle->IsBike() || vehicle->IsBMX();
+    const float speed = vehicle->GetSpeedKmh();
     const float tx = dx / distance;
     const float ty = dy / distance;
     const float cross = fx * ty - fy * tx;
     const float dot = Clamp(fx * tx + fy * ty, -1.0f, 1.0f);
     const float angle = std::atan2(cross, dot);
 
+    // Bikes need a gentler steering response and a lower beta speed cap.
     // CControllerState axes are signed -128..128. Positive X steers right.
-    const float steer = Clamp(-angle / 0.75f, -1.0f, 1.0f);
+    const float steerGain = isBike ? 1.0f : 0.75f;
+    const float steer = Clamp(-angle / steerGain, -1.0f, 1.0f);
     pad->NewState.LeftStickX = static_cast<i16>(steer * 112.0f);
 
     const float styleCap = g_Settings.style == AIDriver::Style::Relaxed ? 25.0f :
                            g_Settings.style == AIDriver::Style::Aggressive ? 40.0f : 32.0f;
-    const float targetSpeed = std::min({g_Settings.speedLimitKmh, styleCap, kBetaSpeedCapKmh});
-    const float speed = vehicle->GetSpeedKmh();
+    const float vehicleCap = isBike ? 32.0f : kBetaSpeedCapKmh;
+    const float targetSpeed = std::min({g_Settings.speedLimitKmh, styleCap, kBetaSpeedCapKmh, vehicleCap});
 
     // Proportional low-speed throttle/brake avoids full-throttle/full-brake
     // oscillation around the requested speed. A stationary car still gets
@@ -267,9 +271,9 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     float throttle = Clamp(0.22f + (targetSpeed - speed) * 0.075f, 0.0f, 1.0f);
     float brake = Clamp((speed - targetSpeed - 1.5f) * 0.12f, 0.0f, 1.0f);
     if (sharpTurn) {
-        throttle *= 0.45f;
-        if (speed > 12.0f)
-            brake = std::max(brake, 0.30f);
+        throttle *= isBike ? 0.35f : 0.45f;
+        if (speed > (isBike ? 9.0f : 12.0f))
+            brake = std::max(brake, isBike ? 0.35f : 0.30f);
     }
     if (arrivedAtWaypoint) {
         throttle = 0.0f;
