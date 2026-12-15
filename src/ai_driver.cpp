@@ -27,6 +27,7 @@ ConfigEntry *g_RightLane = nullptr;
 
 constexpr float kBetaSpeedCapKmh = 40.0f;
 constexpr float kArrivalRadius = 10.0f;
+constexpr unsigned int kRadarTraceCount = 175; // GTA SA CRadar::ms_RadarTrace capacity
 
 bool IsSupportedVehicle(CVehicle *vehicle) {
     return vehicle && IsVehiclePointerValid(vehicle);
@@ -66,7 +67,7 @@ bool FindMapWaypoint(CVector &position) {
     if (!traces)
         return false;
 
-    for (unsigned int i = 0; i < MAX_RADAR_TRACES; ++i) {
+    for (unsigned int i = 0; i < kRadarTraceCount; ++i) {
         const tRadarTrace &trace = traces[i];
         if (trace.m_bInUse && trace.m_nBlipType == BLIP_COORD &&
             trace.m_nRadarSprite == RADAR_SPRITE_WAYPOINT) {
