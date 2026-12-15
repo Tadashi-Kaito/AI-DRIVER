@@ -1,0 +1,56 @@
+name: Build AI Driver
+
+on:
+  push:
+    branches: ["dev/ai-driver", "main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout AI Driver
+        uses: actions/checkout@v4
+        with:
+          path: ai-driver
+
+      - name: Checkout AML plugin base
+        uses: actions/checkout@v4
+        with:
+          repository: kudanilll/gtasa-android-plugins-base
+          ref: master
+          path: base
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
+      - name: Overlay AI Driver sources
+        run: |
+          mkdir build
+          cp -a base/. build/
+          cp ai-driver/main.cpp build/main.cpp
+          mkdir -p build/src
+          cp ai-driver/src/ai_driver.cpp ai-driver/src/ai_driver.h ai-driver/src/road_navigation.cpp ai-driver/src/road_navigation.h ai-driver/src/gui.cpp ai-driver/src/gui.h build/src/
+          sed -i 's/LOCAL_MODULE    := modtemplate/LOCAL_MODULE    := aidriver/' build/Android.mk
+          sed -i '/src\/logic.cpp/a\                   src/ai_driver.cpp \\' build/Android.mk
+          sed -i '/src\/ai_driver.cpp/a\                   src/road_navigation.cpp \\' build/Android.mk
+          ndk-build NDK_PROJECT_PATH=build APP_BUILD_SCRIPT=build/Android.mk NDK_APPLICATION_MK=build/Application.mk NDK_DEBUG=0
+
+      - name: Stage libraries
+        run: |
+          mkdir -p dist
+          cp build/libs/armeabi-v7a/libaidriver.so dist/AI-Driver-armeabi-v7a.so
+          cp build/libs/arm64-v8a/libaidriver.so dist/AI-Driver-arm64-v8a.so
+
+      - name: Upload Android libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Driver-Android
+          path: dist/*.so
+          if-no-files-found: error
