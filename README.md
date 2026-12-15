@@ -16,7 +16,7 @@ AML plugin project for GTA San Andreas Android.
 
 This repository was initially empty. The first implementation milestone is the AML/ImGui application shell and a reproducible dual-ABI build workflow. It is **not yet a finished autonomous-driving mod**.
 
-The driving system must be integrated against the exact mobile game ABI and validated in-game before it can safely control player input. Road-node navigation, waypoint routing, traffic-light behavior, collision avoidance, safe overtaking, stuck recovery and motorcycle-specific handling are still pending verification. They must not be represented as complete until implemented and tested.
+The driving system must be integrated against the exact mobile game ABI and validated in-game before it can safely control player input. The route planner is deliberately read-only until control timing and input APIs are verified. A first read-only road-navigation layer now queries the game's vehicle path graph, finds a nearby loaded road node, and requests a successor node for roaming. It does not yet steer the vehicle. Waypoint routing, traffic-light behavior, collision avoidance, safe overtaking, stuck recovery and motorcycle-specific handling remain pending. They must not be represented as complete until implemented and tested.
 
 ## Build
 
