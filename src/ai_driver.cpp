@@ -229,13 +229,16 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     // the corridor clears; it does not attempt unsafe overtaking.
     float obstacleDistance = 0.0f;
     if (FindObstacleAhead(vehicle, obstacleDistance)) {
+        const float speedMps = speed / 3.6f;
+        const float stoppingDistance = (speedMps * speedMps) / (2.0f * 4.5f) + 4.0f;
         if (obstacleDistance < 4.5f) {
             throttle = 0.0f;
             brake = 1.0f;
-        } else if (obstacleDistance < 10.0f) {
+        } else if (obstacleDistance < stoppingDistance) {
+            const float urgency = (stoppingDistance - obstacleDistance) / 8.0f;
             throttle = 0.0f;
-            brake = std::max(brake, 0.65f);
-        } else if (obstacleDistance < 16.0f) {
+            brake = std::max(brake, Clamp(0.35f + urgency * 0.65f, 0.35f, 1.0f));
+        } else if (obstacleDistance < stoppingDistance + 8.0f) {
             throttle = std::min(throttle, 0.25f);
         }
     }
