@@ -11,6 +11,8 @@ struct Settings {
 };
 
 Settings &GetSettings();
+void Initialize();
+void SaveSettings();
 void Update();
 void Shutdown();
 }
