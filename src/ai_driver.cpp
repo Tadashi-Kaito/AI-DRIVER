@@ -31,6 +31,20 @@ bool IsSupportedVehicle(CVehicle *vehicle) {
     return vehicle && IsVehiclePointerValid(vehicle);
 }
 
+// Remove the last AI command when navigation is stopped or the player exits.
+// Never overwrite another driver's controls.
+void ReleaseVehicleControl() {
+    if (IsSupportedVehicle(g_LastVehicle)) {
+        CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
+        if (!player || g_LastVehicle->m_pDriver == player) {
+            g_LastVehicle->m_fGasPedal = 0.0f;
+            g_LastVehicle->m_fBreakPedal = 0.0f;
+            g_LastVehicle->m_fSteerAngle = 0.0f;
+        }
+    }
+    g_HasRouteTarget = false;
+}
+
 float Clamp(float value, float low, float high) {
     return std::max(low, std::min(value, high));
 }
@@ -150,20 +164,24 @@ void SaveSettings() {
 }
 
 void Update() {
-    if (!g_Settings.enabled)
+    if (!g_Settings.enabled) {
+        ReleaseVehicleControl();
         return;
+    }
 
     CVehicle *vehicle = FindPlayerVehicle ? FindPlayerVehicle(-1, false) : nullptr;
     if (!IsSupportedVehicle(vehicle)) {
+        ReleaseVehicleControl();
         g_LastVehicle = nullptr;
-        g_HasRouteTarget = false;
         g_HadWaypoint = false;
         return;
     }
 
     CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
-    if (!player || vehicle->m_pDriver != player)
+    if (!player || vehicle->m_pDriver != player) {
+        ReleaseVehicleControl();
         return;
+    }
 
     if (vehicle != g_LastVehicle) {
         g_LastVehicle = vehicle;
@@ -195,6 +213,13 @@ void Update() {
         logger->Info("AI Driver: map waypoint cleared");
     }
 
+    // Do not drive blindly when the map waypoint is absent. This also prevents
+    // the previous forward-only fallback from moving the car without a goal.
+    if (!hasWaypoint) {
+        ReleaseVehicleControl();
+        return;
+    }
+
     const auto setForwardFallback = [&]() {
         const CVector position = vehicle->GetPosition();
         const CVector forward = vehicle->GetAtDirection();
@@ -223,19 +248,20 @@ void Update() {
             const float ty = g_RouteTarget.y - position.y;
             if (!g_HasRouteTarget || (tx * tx + ty * ty) < 100.0f) {
                 if (!RoadNavigation::GetNextRoadTarget(vehicle, g_WaypointTarget, g_RouteTarget, g_RouteNode)) {
-                    // A custom/off-road waypoint or unloaded path area may not
-                    // have a graph route. Keep marker-following functional.
+                    // Direct steering is only a short-range fallback. Never
+                    // send the vehicle across the map when road nodes are absent.
+                    if (markerDistance > 35.0f) {
+                        ReleaseVehicleControl();
+                        return;
+                    }
                     g_RouteTarget = g_WaypointTarget;
-                    logger->Info("AI Driver: no road path to marker; direct marker steering active");
+                    logger->Info("AI Driver: no road path; using short-range marker fallback");
                 } else {
                     logger->Info("AI Driver: next road node acquired toward marker");
                 }
                 g_HasRouteTarget = true;
             }
         }
-    } else if (!g_HasRouteTarget) {
-        // With no map marker, keep a safe forward fallback only.
-        setForwardFallback();
     }
 
     if (!g_HasRouteTarget)
