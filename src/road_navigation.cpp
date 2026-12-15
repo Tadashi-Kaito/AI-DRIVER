@@ -1,5 +1,6 @@
 #include "road_navigation.h"
 
+#include <algorithm>
 #include <cmath>
 #include <plugin-sdk/game_sa/engine/PathFind.h>
 #include <plugin-sdk/game_sa/entity/Vehicle.h>
