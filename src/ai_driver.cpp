@@ -129,6 +129,9 @@ bool FindObstacleAhead(CVehicle *vehicle, float &nearestAhead) {
             continue;
 
         const CVector obstacle = entity->GetPosition();
+        if (std::fabs(obstacle.z - position.z) > 2.5f)
+            continue;
+
         const float dx = obstacle.x - position.x;
         const float dy = obstacle.y - position.y;
         const float ahead = dx * fx + dy * fy;
