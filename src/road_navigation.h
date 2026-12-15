@@ -1,14 +1,13 @@
 #pragma once
 
-#include <stdint.h>
-
-#include <plugin-sdk/gta_base/Vector.h>
-#include <plugin-sdk/game_sa/base/Lists.h>
+// The AML PSDK requires plugin.h before game and gta_base headers so its
+// platform types and declaration macros are available.
+#include <math.h>
+#include <plugin-sdk/game_sa/plugin.h>
+#include <plugin-sdk/game_sa/engine/PathFind.h>
 
 class CVehicle;
 
 namespace RoadNavigation {
-// Finds the closest loaded vehicle-road node and a legal wandering successor.
-// This module only reads route data; it never changes vehicle controls.
 bool GetNextRoadTarget(CVehicle *vehicle, CVector &target, CNodeAddress &currentNode);
 }
