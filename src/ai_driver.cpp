@@ -220,20 +220,6 @@ void Update() {
         return;
     }
 
-    const auto setForwardFallback = [&]() {
-        const CVector position = vehicle->GetPosition();
-        const CVector forward = vehicle->GetAtDirection();
-        const float length = std::sqrt(forward.x * forward.x + forward.y * forward.y);
-        if (length < 0.001f) {
-            g_HasRouteTarget = false;
-            return;
-        }
-        g_RouteTarget.x = position.x + (forward.x / length) * 35.0f;
-        g_RouteTarget.y = position.y + (forward.y / length) * 35.0f;
-        g_RouteTarget.z = position.z;
-        g_HasRouteTarget = true;
-    };
-
     if (hasWaypoint) {
         const CVector position = vehicle->GetPosition();
         const float dx = g_WaypointTarget.x - position.x;
