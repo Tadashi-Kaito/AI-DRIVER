@@ -10,6 +10,7 @@
 #include <plugin-sdk/game_sa/engine/Radar.h>
 #include <plugin-sdk/game_sa/engine/TrafficLights.h>
 #include <plugin-sdk/game_sa/engine/World.h>
+#include <plugin-sdk/game_sa/base/Timer.h>
 #include <plugin-sdk/game_sa/entity/Entity.h>
 #include <plugin-sdk/game_sa/entity/PlayerPed.h>
 #include <plugin-sdk/game_sa/entity/Vehicle.h>
@@ -23,6 +24,9 @@ bool g_HasRouteTarget = false;
 bool g_HadWaypoint = false;
 bool g_ControlApplied = false;
 bool g_PathAreasRequested = false;
+bool g_ProgressInitialized = false;
+CVector g_LastProgressPosition{};
+u32 g_LastProgressTime = 0;
 CVector g_WaypointTarget{};
 Config *g_Config = nullptr;
 ConfigEntry *g_SpeedLimit = nullptr;
@@ -282,6 +286,20 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
         throttle = 0.0f;
     }
 
+    const u32 now = CTimer::GetTimeInMS();
+    if (!g_ProgressInitialized) {
+        g_LastProgressPosition = position;
+        g_LastProgressTime = now;
+        g_ProgressInitialized = true;
+    } else {
+        const float progressDx = position.x - g_LastProgressPosition.x;
+        const float progressDy = position.y - g_LastProgressPosition.y;
+        if (speed > 2.0f || (progressDx * progressDx + progressDy * progressDy) > 2.25f) {
+            g_LastProgressPosition = position;
+            g_LastProgressTime = now;
+        }
+    }
+
     const float speedMps = speed / 3.6f;
     const float stoppingDistance = (speedMps * speedMps) / (2.0f * 4.5f) + 4.0f;
 
@@ -319,6 +337,19 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
                 brake = std::max(brake, 0.25f);
             }
         }
+    }
+
+    // If the car is commanded to move but makes no progress and is not
+    // blocked by an obstacle or signal, discard the stale node and re-route.
+    // This is a low-risk recovery; it does not perform a blind reverse.
+    if (!arrivedAtWaypoint && throttle > 0.35f && brake < 0.1f && speed < 1.5f &&
+        static_cast<u32>(now - g_LastProgressTime) > 6000u) {
+        logger->Info("AI Driver: no progress for 6 seconds; recalculating road route");
+        g_RouteNode.Clear();
+        g_HasRouteTarget = false;
+        g_ProgressInitialized = false;
+        ReleaseVehicleControl();
+        return;
     }
 
     pad->NewState.ButtonCross = static_cast<i16>(throttle * 255.0f);
@@ -382,6 +413,7 @@ void Update() {
         g_LastVehicle = nullptr;
         g_HadWaypoint = false;
         g_RouteNode.Clear();
+        g_ProgressInitialized = false;
         return;
     }
 
@@ -416,6 +448,7 @@ void Update() {
             g_WaypointTarget = waypoint;
             g_RouteNode.Clear();
             g_HasRouteTarget = false;
+            g_ProgressInitialized = false;
             RequestPathAreas(vehicle->GetPosition(), waypoint);
             logger->Info("AI Driver: map waypoint detected; requesting road-path sectors");
         }
@@ -487,6 +520,7 @@ void Shutdown() {
     g_RouteNode.Clear();
     g_HasRouteTarget = false;
     g_HadWaypoint = false;
+    g_ProgressInitialized = false;
     if (g_Config)
         g_Config->Save();
 }
