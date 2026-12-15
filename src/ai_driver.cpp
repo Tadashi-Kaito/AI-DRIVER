@@ -128,17 +128,28 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     const float targetSpeed = std::min({g_Settings.speedLimitKmh, styleCap, kBetaSpeedCapKmh});
     const float speed = vehicle->GetSpeedKmh();
 
-    // Do not deadlock at a sharp initial heading: a stationary car must still creep forward
-    // so its steering can align with the selected road node. Brake only once moving quickly.
-    const bool overspeed = speed > targetSpeed + 2.0f;
+    // Proportional low-speed throttle/brake avoids full-throttle/full-brake
+    // oscillation around the requested speed. A stationary car still gets
+    // enough throttle to begin steering toward the next road node.
     const bool sharpTurn = std::fabs(angle) > 1.35f;
     const float markerDx = g_WaypointTarget.x - position.x;
     const float markerDy = g_WaypointTarget.y - position.y;
     const bool arrivedAtWaypoint = g_HadWaypoint &&
         (markerDx * markerDx + markerDy * markerDy) < (kArrivalRadius * kArrivalRadius);
-    const bool shouldBrake = arrivedAtWaypoint || overspeed || (sharpTurn && speed > 12.0f);
-    const float throttle = shouldBrake ? 0.0f : (sharpTurn ? 0.45f : 1.0f);
-    const float brake = shouldBrake ? 1.0f : 0.0f;
+
+    float throttle = Clamp(0.22f + (targetSpeed - speed) * 0.075f, 0.0f, 1.0f);
+    float brake = Clamp((speed - targetSpeed - 1.5f) * 0.12f, 0.0f, 1.0f);
+    if (sharpTurn) {
+        throttle *= 0.45f;
+        if (speed > 12.0f)
+            brake = std::max(brake, 0.30f);
+    }
+    if (arrivedAtWaypoint) {
+        throttle = 0.0f;
+        brake = 1.0f;
+    } else if (brake > 0.05f) {
+        throttle = 0.0f;
+    }
 
     pad->NewState.ButtonCross = static_cast<i16>(throttle * 255.0f);
     pad->NewState.ButtonSquare = static_cast<i16>(brake * 255.0f);
