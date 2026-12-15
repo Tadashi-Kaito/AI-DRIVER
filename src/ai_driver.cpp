@@ -68,8 +68,8 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     const float steer = Clamp(-angle / 0.75f, -1.0f, 1.0f);
     pad->NewState.LeftStickX = static_cast<i16>(steer * 112.0f);
 
-    const float styleCap = g_Settings.style == Style::Relaxed ? 25.0f :
-                           g_Settings.style == Style::Aggressive ? 40.0f : 32.0f;
+    const float styleCap = g_Settings.style == AIDriver::Style::Relaxed ? 25.0f :
+                           g_Settings.style == AIDriver::Style::Aggressive ? 40.0f : 32.0f;
     const float targetSpeed = std::min({g_Settings.speedLimitKmh, styleCap, kBetaSpeedCapKmh});
     const float speed = vehicle->GetSpeedKmh();
 
