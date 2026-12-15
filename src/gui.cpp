@@ -32,12 +32,12 @@ void DrawMenu(float scale) {
             changed = true;
         }
 
-        ImGui::TextDisabled("Right-lane bias: not implemented yet");
+        changed |= ImGui::Checkbox("Prefer right lane (approx.)", &settings.rightLane);
         if (changed)
             AIDriver::SaveSettings();
 
         ImGui::Separator();
-        ImGui::TextWrapped("Set a map waypoint first, sit in the driver seat, then enable AI Driver. The car waits if no waypoint is detected or route sectors are still loading, follows GTA vehicle-road nodes toward the marker, and only uses direct steering for the final 35 meters if no road route is available. Test speed is capped at 40 km/h. Traffic/pedestrian/obstacle avoidance, traffic lights, right-lane bias and stuck recovery are not implemented yet. Turn AI Driver OFF to return control.");
+        ImGui::TextWrapped("Set a map waypoint first, sit in the driver seat, then enable AI Driver. The car waits if no waypoint is detected or route sectors are still loading, follows GTA vehicle-road nodes toward the marker, and only uses direct steering for the final 35 meters if no road route is available. Test speed is capped at 40 km/h. Traffic/pedestrian/obstacle avoidance, traffic lights and stuck recovery are not implemented yet. Right-lane preference is an approximate offset from the road path, not lane-by-lane traffic logic. Turn AI Driver OFF to return control.");
         if (ImGui::Button("Close", ImVec2(-1.0f, 42.0f * scale)))
             g_Open = false;
     }
