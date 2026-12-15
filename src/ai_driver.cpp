@@ -8,6 +8,7 @@
 #include <mod/logger.h>
 #include <plugin-sdk/game_sa/engine/Pad.h>
 #include <plugin-sdk/game_sa/engine/Radar.h>
+#include <plugin-sdk/game_sa/engine/TrafficLights.h>
 #include <plugin-sdk/game_sa/engine/World.h>
 #include <plugin-sdk/game_sa/entity/Entity.h>
 #include <plugin-sdk/game_sa/entity/PlayerPed.h>
@@ -150,6 +151,56 @@ bool FindObstacleAhead(CVehicle *vehicle, float &nearestAhead) {
     return found;
 }
 
+bool FindTrafficLightAhead(CVehicle *vehicle, float &nearestAhead, int &lightState) {
+    if (!vehicle)
+        return false;
+
+    CEntity *nearby[64]{};
+    i16 count = 0;
+    const CVector position = vehicle->GetPosition();
+    CWorld::FindObjectsInRange(position, 35.0f, true, &count, 64, nearby,
+                               true, false, false, true, false);
+
+    const CVector forward = vehicle->GetAtDirection();
+    const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
+    if (forwardLength < 0.001f)
+        return false;
+
+    const float fx = forward.x / forwardLength;
+    const float fy = forward.y / forwardLength;
+    const int vehicleAxis = std::fabs(fx) > std::fabs(fy) ? 2 : 1; // 2=E/W, 1=N/S
+    nearestAhead = 35.0f;
+    bool found = false;
+
+    for (i16 i = 0; i < count; ++i) {
+        CEntity *entity = nearby[i];
+        if (!entity || !CTrafficLights::IsMITrafficLight(entity->m_nModelIndex))
+            continue;
+
+        if (std::fabs(entity->GetPosition().z - position.z) > 8.0f)
+            continue;
+        if (CTrafficLights::FindTrafficLightType(entity) != vehicleAxis)
+            continue;
+
+        const CVector lightPosition = entity->GetPosition();
+        const float dx = lightPosition.x - position.x;
+        const float dy = lightPosition.y - position.y;
+        const float ahead = dx * fx + dy * fy;
+        const float lateral = std::fabs(dx * fy - dy * fx);
+        if (ahead <= 1.0f || ahead > 35.0f || lateral > 12.0f)
+            continue;
+
+        if (ahead < nearestAhead) {
+            nearestAhead = ahead;
+            lightState = vehicleAxis == 1
+                ? static_cast<int>(CTrafficLights::LightForCars1())
+                : static_cast<int>(CTrafficLights::LightForCars2());
+            found = true;
+        }
+    }
+    return found;
+}
+
 void ApplyRoadFollowControl(CVehicle *vehicle) {
     if (!vehicle || !g_HasRouteTarget) {
         ReleaseVehicleControl();
@@ -227,13 +278,14 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
         throttle = 0.0f;
     }
 
+    const float speedMps = speed / 3.6f;
+    const float stoppingDistance = (speedMps * speedMps) / (2.0f * 4.5f) + 4.0f;
+
     // Basic collision protection: stop behind vehicles, pedestrians and
     // world objects in the projected driving corridor. The AI resumes once
     // the corridor clears; it does not attempt unsafe overtaking.
     float obstacleDistance = 0.0f;
     if (FindObstacleAhead(vehicle, obstacleDistance)) {
-        const float speedMps = speed / 3.6f;
-        const float stoppingDistance = (speedMps * speedMps) / (2.0f * 4.5f) + 4.0f;
         if (obstacleDistance < 4.5f) {
             throttle = 0.0f;
             brake = 1.0f;
@@ -243,6 +295,25 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
             brake = std::max(brake, Clamp(0.35f + urgency * 0.65f, 0.35f, 1.0f));
         } else if (obstacleDistance < stoppingDistance + 8.0f) {
             throttle = std::min(throttle, 0.25f);
+        }
+    }
+
+    // Use GTA's own traffic-light model and phase functions. Stop at red;
+    // stop at yellow only when there is enough distance to do so safely.
+    float lightDistance = 0.0f;
+    int lightState = LIGHT_OFF;
+    if (FindTrafficLightAhead(vehicle, lightDistance, lightState)) {
+        const float distanceToStopLine = std::max(0.0f, lightDistance - 6.0f);
+        const bool stopForLight = lightState == LIGHT_RED ||
+            (lightState == LIGHT_YELLOW && distanceToStopLine > stoppingDistance + 2.0f);
+        if (stopForLight) {
+            if (distanceToStopLine < stoppingDistance) {
+                const float urgency = (stoppingDistance - distanceToStopLine) / 8.0f;
+                throttle = 0.0f;
+                brake = std::max(brake, Clamp(0.35f + urgency * 0.65f, 0.35f, 1.0f));
+            } else {
+                throttle = std::min(throttle, 0.20f);
+            }
         }
     }
 
