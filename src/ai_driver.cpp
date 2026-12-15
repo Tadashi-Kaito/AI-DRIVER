@@ -18,6 +18,7 @@ CNodeAddress g_RouteNode{};
 CVector g_RouteTarget{};
 bool g_HasRouteTarget = false;
 bool g_HadWaypoint = false;
+bool g_ControlApplied = false;
 CVector g_WaypointTarget{};
 Config *g_Config = nullptr;
 ConfigEntry *g_SpeedLimit = nullptr;
@@ -34,7 +35,9 @@ bool IsSupportedVehicle(CVehicle *vehicle) {
 // Remove the last AI command when navigation is stopped or the player exits.
 // Never overwrite another driver's controls.
 void ReleaseVehicleControl() {
-    if (IsSupportedVehicle(g_LastVehicle)) {
+    // This must be edge-triggered: repeatedly zeroing the vehicle fields while
+    // AI is OFF would suppress the player's normal manual driving input.
+    if (g_ControlApplied && IsSupportedVehicle(g_LastVehicle)) {
         CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
         if (!player || g_LastVehicle->m_pDriver == player) {
             g_LastVehicle->m_fGasPedal = 0.0f;
@@ -42,6 +45,7 @@ void ReleaseVehicleControl() {
             g_LastVehicle->m_fSteerAngle = 0.0f;
         }
     }
+    g_ControlApplied = false;
     g_HasRouteTarget = false;
 }
 
@@ -67,28 +71,38 @@ bool FindMapWaypoint(CVector &position) {
 }
 
 void ApplyRoadFollowControl(CVehicle *vehicle) {
-    if (!vehicle || !g_HasRouteTarget)
+    if (!vehicle || !g_HasRouteTarget) {
+        ReleaseVehicleControl();
         return;
+    }
 
     CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
-    if (!player || vehicle->m_pDriver != player)
+    if (!player || vehicle->m_pDriver != player) {
+        ReleaseVehicleControl();
         return;
+    }
 
     CPad *pad = CPad::GetPad(0);
-    if (!pad)
+    if (!pad) {
+        ReleaseVehicleControl();
         return;
+    }
 
     const CVector position = vehicle->GetPosition();
     const CVector forward = vehicle->GetAtDirection();
     const float dx = g_RouteTarget.x - position.x;
     const float dy = g_RouteTarget.y - position.y;
     const float distance = std::sqrt(dx * dx + dy * dy);
-    if (distance < 0.5f)
+    if (distance < 0.5f) {
+        ReleaseVehicleControl();
         return;
+    }
 
     const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
-    if (forwardLength < 0.001f)
+    if (forwardLength < 0.001f) {
+        ReleaseVehicleControl();
         return;
+    }
 
     const float fx = forward.x / forwardLength;
     const float fy = forward.y / forwardLength;
@@ -129,6 +143,7 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     vehicle->m_fGasPedal = throttle;
     vehicle->m_fBreakPedal = brake;
     vehicle->m_fSteerAngle = steer;
+    g_ControlApplied = true;
 }
 }
 
@@ -257,6 +272,7 @@ void Update() {
 }
 
 void Shutdown() {
+    ReleaseVehicleControl();
     g_Settings.enabled = false;
     g_LastVehicle = nullptr;
     g_RouteNode.Clear();
