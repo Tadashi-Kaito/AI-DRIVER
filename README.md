@@ -9,25 +9,27 @@ AML plugin project for GTA San Andreas Android.
 ## Menu
 - Floating launcher and ImGui settings menu
 - AI ON/OFF, speed limit (20–200 km/h), driving style
-- Right-lane preference and saved configuration
+- Settings saved to `AI-Driver.ini`
 
-## Current test build
+## Current navigation beta
 
-The plugin now has an **experimental low-speed road-following controller**:
-- Finds a nearby loaded vehicle-road node and requests wandering successor nodes.
-- Uses the player vehicle's forward direction to calculate steering toward the current road target.
-- Applies accelerator/brake and steering only when the player is the vehicle's driver.
-- AI is OFF by default after startup; enable it manually in the menu.
-- Temporary test speed cap: 40 km/h (style caps are lower for Relaxed and Normal).
+- Requires a map waypoint and the player must be in the driver seat.
+- Reads the active map waypoint from GTA's radar traces.
+- Requests a route through GTA's vehicle road graph and steers toward successive road nodes.
+- If no road route is available, direct steering is allowed only for the final 35 metres; otherwise the controller waits instead of driving blindly across the map.
+- Stops near the waypoint (10 metre arrival radius).
+- AI is OFF by default.
+- When AI is disabled, the waypoint is missing, or the player no longer drives the vehicle, the plugin releases its direct gas, brake and steering commands.
+- Temporary test speed cap: 40 km/h. Style caps are 25 km/h (Santai), 32 km/h (Normal), and 40 km/h (Agresif).
 
-**Important limitations:** this is an early road-following test, not a complete self-driving system. It does not yet detect or avoid traffic, pedestrians or obstacles; obey traffic lights; follow map waypoints; safely overtake; recover from a jam; or provide validated motorcycle handling. Test only on a clear, open road, at low speed, and turn AI OFF immediately if steering behaves unexpectedly. Game testing is still required to verify input timing and handling on both Android ABIs.
+## Not implemented / not verified
 
-## Build
+This is not yet a complete autonomous driving system. Traffic, pedestrian and obstacle avoidance, traffic-light compliance, right-lane bias, overtaking, stuck recovery and motorcycle-specific handling are not implemented. Runtime behavior and the road-node ordering must still be verified in GTA SA Android on a real device. A successful native build only confirms compilation and packaging; it does not prove in-game driving works.
 
-GitHub Actions builds both ABIs with Android NDK r27c. Successful builds publish downloadable .so libraries as workflow artifacts.
+## Build and installation
 
-## Installation
-
-Download the artifact for the current successful workflow run, extract it, and install only the matching ABI library into AML mods. Never install ARM64 into a 32-bit game or ARMv7 into a 64-bit game.
+GitHub Actions builds ARMv7 and ARM64 libraries with Android NDK r27c. Download the latest successful `AI-Driver-Android` artifact, extract it, and install only the library matching the game's ABI:
+- GTA SA Android 2.10 64-bit: `AI-Driver-arm64-v8a.so`
+- GTA SA Android 2.00 32-bit: `AI-Driver-armeabi-v7a.so`
 
 Author: **DamzMods**
