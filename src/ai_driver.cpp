@@ -7,6 +7,7 @@
 #include <mod/config.h>
 #include <mod/logger.h>
 #include <plugin-sdk/game_sa/engine/Pad.h>
+#include <plugin-sdk/game_sa/engine/Radar.h>
 #include <plugin-sdk/game_sa/entity/PlayerPed.h>
 #include <plugin-sdk/game_sa/entity/Vehicle.h>
 
@@ -16,13 +17,15 @@ CVehicle *g_LastVehicle = nullptr;
 CNodeAddress g_RouteNode{};
 CVector g_RouteTarget{};
 bool g_HasRouteTarget = false;
+bool g_HadWaypoint = false;
+CVector g_WaypointTarget{};
 Config *g_Config = nullptr;
 ConfigEntry *g_SpeedLimit = nullptr;
 ConfigEntry *g_DrivingStyle = nullptr;
 ConfigEntry *g_RightLane = nullptr;
 
 constexpr float kBetaSpeedCapKmh = 40.0f;
-constexpr float kBrakeAngleRadians = 0.95f;
+constexpr float kArrivalRadius = 10.0f;
 
 bool IsSupportedVehicle(CVehicle *vehicle) {
     return vehicle && IsVehiclePointerValid(vehicle);
@@ -30,6 +33,23 @@ bool IsSupportedVehicle(CVehicle *vehicle) {
 
 float Clamp(float value, float low, float high) {
     return std::max(low, std::min(value, high));
+}
+
+
+bool FindMapWaypoint(CVector &position) {
+    tRadarTrace *traces = CRadar::ms_RadarTrace;
+    if (!traces)
+        return false;
+
+    for (int i = 0; i < 250; ++i) {
+        const tRadarTrace &trace = traces[i];
+        if (trace.m_bInUse && trace.m_nBlipType == BLIP_COORD &&
+            trace.m_nRadarSprite == RADAR_SPRITE_WAYPOINT) {
+            position = trace.m_vecPos;
+            return true;
+        }
+    }
+    return false;
 }
 
 void ApplyRoadFollowControl(CVehicle *vehicle) {
@@ -77,7 +97,11 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     // so its steering can align with the selected road node. Brake only once moving quickly.
     const bool overspeed = speed > targetSpeed + 2.0f;
     const bool sharpTurn = std::fabs(angle) > 1.35f;
-    const bool shouldBrake = overspeed || (sharpTurn && speed > 12.0f);
+    const float markerDx = g_WaypointTarget.x - position.x;
+    const float markerDy = g_WaypointTarget.y - position.y;
+    const bool arrivedAtWaypoint = g_HadWaypoint &&
+        (markerDx * markerDx + markerDy * markerDy) < (kArrivalRadius * kArrivalRadius);
+    const bool shouldBrake = arrivedAtWaypoint || overspeed || (sharpTurn && speed > 12.0f);
     const float throttle = shouldBrake ? 0.0f : (sharpTurn ? 0.45f : 1.0f);
     const float brake = shouldBrake ? 1.0f : 0.0f;
 
@@ -133,20 +157,44 @@ void Update() {
     if (!IsSupportedVehicle(vehicle)) {
         g_LastVehicle = nullptr;
         g_HasRouteTarget = false;
+        g_HadWaypoint = false;
         return;
     }
+
+    CPlayerPed *player = FindPlayerPed ? FindPlayerPed(-1) : nullptr;
+    if (!player || vehicle->m_pDriver != player)
+        return;
 
     if (vehicle != g_LastVehicle) {
         g_LastVehicle = vehicle;
         g_RouteNode.Clear();
         g_HasRouteTarget = false;
+        g_HadWaypoint = false;
         logger->Info("AI Driver: player vehicle detected");
     }
 
-    // Prefer the game's vehicle path graph. If it is not loaded around the
-    // player (interiors, unusual maps, streaming transition), use a short
-    // forward target so the controller still produces throttle/steering input
-    // instead of silently doing nothing.
+    CVector waypoint{};
+    const bool hasWaypoint = FindMapWaypoint(waypoint);
+    if (hasWaypoint) {
+        waypoint.z = vehicle->GetPosition().z;
+        const float markerDx = waypoint.x - g_WaypointTarget.x;
+        const float markerDy = waypoint.y - g_WaypointTarget.y;
+        const bool markerChanged = !g_HadWaypoint ||
+            (markerDx * markerDx + markerDy * markerDy) > 100.0f;
+        if (markerChanged) {
+            g_WaypointTarget = waypoint;
+            g_RouteNode.Clear();
+            g_HasRouteTarget = false;
+            logger->Info("AI Driver: map waypoint detected; calculating road route");
+        }
+        g_HadWaypoint = true;
+    } else if (g_HadWaypoint) {
+        g_HadWaypoint = false;
+        g_HasRouteTarget = false;
+        g_RouteNode.Clear();
+        logger->Info("AI Driver: map waypoint cleared");
+    }
+
     const auto setForwardFallback = [&]() {
         const CVector position = vehicle->GetPosition();
         const CVector forward = vehicle->GetTopDirection();
@@ -161,49 +209,37 @@ void Update() {
         g_HasRouteTarget = true;
     };
 
-    if (!g_HasRouteTarget) {
-        if (RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode)) {
+    if (hasWaypoint) {
+        const CVector position = vehicle->GetPosition();
+        const float dx = g_WaypointTarget.x - position.x;
+        const float dy = g_WaypointTarget.y - position.y;
+        const float markerDistance = std::sqrt(dx * dx + dy * dy);
+
+        if (markerDistance <= kArrivalRadius) {
+            g_RouteTarget = g_WaypointTarget;
             g_HasRouteTarget = true;
-            logger->Info("AI Driver: road target acquired; beta control active");
         } else {
-            setForwardFallback();
-            logger->Info("AI Driver: road graph unavailable; forward fallback active");
+            const float tx = g_RouteTarget.x - position.x;
+            const float ty = g_RouteTarget.y - position.y;
+            if (!g_HasRouteTarget || (tx * tx + ty * ty) < 100.0f) {
+                if (!RoadNavigation::GetNextRoadTarget(vehicle, g_WaypointTarget, g_RouteTarget, g_RouteNode)) {
+                    // A custom/off-road waypoint or unloaded path area may not
+                    // have a graph route. Keep marker-following functional.
+                    g_RouteTarget = g_WaypointTarget;
+                    logger->Info("AI Driver: no road path to marker; direct marker steering active");
+                } else {
+                    logger->Info("AI Driver: next road node acquired toward marker");
+                }
+                g_HasRouteTarget = true;
+            }
         }
+    } else if (!g_HasRouteTarget) {
+        // With no map marker, keep a safe forward fallback only.
+        setForwardFallback();
     }
 
     if (!g_HasRouteTarget)
         return;
-
-    // Reject path nodes that are behind or almost perpendicular to the car.
-    // A bad nearest-node result can otherwise command a hard U-turn while
-    // the vehicle is stationary, making the first acceleration look broken.
-    {
-        const CVector position = vehicle->GetPosition();
-        const CVector forward = vehicle->GetTopDirection();
-        const float dx = g_RouteTarget.x - position.x;
-        const float dy = g_RouteTarget.y - position.y;
-        const float targetLength = std::sqrt(dx * dx + dy * dy);
-        const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
-        if (targetLength > 0.5f && forwardLength > 0.001f) {
-            const float alignment =
-                (forward.x * dx + forward.y * dy) / (forwardLength * targetLength);
-            if (alignment < 0.15f) {
-                setForwardFallback();
-                logger->Info("AI Driver: rejected backward road node; forward drive fallback active");
-            }
-        }
-    }
-
-    const CVector position = vehicle->GetPosition();
-    const float dx = g_RouteTarget.x - position.x;
-    const float dy = g_RouteTarget.y - position.y;
-    const float dz = g_RouteTarget.z - position.z;
-    if ((dx * dx + dy * dy + dz * dz) < 64.0f) {
-        if (RoadNavigation::GetNextRoadTarget(vehicle, g_RouteTarget, g_RouteNode))
-            g_HasRouteTarget = true;
-        else
-            setForwardFallback();
-    }
 
     ApplyRoadFollowControl(vehicle);
 }
@@ -213,6 +249,7 @@ void Shutdown() {
     g_LastVehicle = nullptr;
     g_RouteNode.Clear();
     g_HasRouteTarget = false;
+    g_HadWaypoint = false;
     if (g_Config)
         g_Config->Save();
 }
