@@ -60,13 +60,8 @@ bool GetNextRoadTarget(CVehicle *vehicle, const CVector &destination, CVector &t
     if (routeCount <= 0)
         return false;
 
-    const CVector forward = vehicle->GetAtDirection();
-    const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
-    if (forwardLength < 0.001f)
-        return false;
-
-    // The route list can include the node under the vehicle. Skip very close
-    // nodes and reject nodes clearly behind the vehicle to avoid a dead start.
+    // The route list can include the node under the vehicle. Skip only very
+    // close nodes; keep the pathfinder's ordered successors intact.
     for (int i = 0; i < routeCount && i < kMaxRouteNodes; ++i) {
         if (!IsLoadedVehicleNode(paths, route[i]))
             continue;
