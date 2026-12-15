@@ -307,7 +307,8 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     // world objects in the projected driving corridor. The AI resumes once
     // the corridor clears; it does not attempt unsafe overtaking.
     float obstacleDistance = 0.0f;
-    if (FindObstacleAhead(vehicle, obstacleDistance)) {
+    const bool obstacleAhead = FindObstacleAhead(vehicle, obstacleDistance);
+    if (obstacleAhead) {
         if (obstacleDistance < 4.5f) {
             throttle = 0.0f;
             brake = 1.0f;
@@ -324,11 +325,12 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     // stop at yellow only when there is enough distance to do so safely.
     float lightDistance = 0.0f;
     int lightState = LIGHT_OFF;
+    bool stopForTrafficLight = false;
     if (FindTrafficLightAhead(vehicle, lightDistance, lightState)) {
         const float distanceToStopLine = std::max(0.0f, lightDistance - 6.0f);
-        const bool stopForLight = lightState == LIGHT_RED ||
+        stopForTrafficLight = lightState == LIGHT_RED ||
             (lightState == LIGHT_YELLOW && distanceToStopLine > stoppingDistance + 2.0f);
-        if (stopForLight) {
+        if (stopForTrafficLight) {
             throttle = 0.0f;
             if (distanceToStopLine < stoppingDistance) {
                 const float urgency = (stoppingDistance - distanceToStopLine) / 8.0f;
@@ -342,7 +344,8 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     // If the car is commanded to move but makes no progress and is not
     // blocked by an obstacle or signal, discard the stale node and re-route.
     // This is a low-risk recovery; it does not perform a blind reverse.
-    if (!arrivedAtWaypoint && throttle > 0.35f && brake < 0.1f && speed < 1.5f &&
+    if (!arrivedAtWaypoint && !obstacleAhead && !stopForTrafficLight &&
+        throttle > 0.20f && brake < 0.1f && speed < 1.5f &&
         static_cast<u32>(now - g_LastProgressTime) > 6000u) {
         logger->Info("AI Driver: no progress for 6 seconds; recalculating road route");
         g_RouteNode.Clear();
