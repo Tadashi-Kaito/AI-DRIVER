@@ -8,6 +8,8 @@
 #include <mod/logger.h>
 #include <plugin-sdk/game_sa/engine/Pad.h>
 #include <plugin-sdk/game_sa/engine/Radar.h>
+#include <plugin-sdk/game_sa/engine/World.h>
+#include <plugin-sdk/game_sa/entity/Entity.h>
 #include <plugin-sdk/game_sa/entity/PlayerPed.h>
 #include <plugin-sdk/game_sa/entity/Vehicle.h>
 
@@ -101,6 +103,50 @@ bool FindMapWaypoint(CVector &position) {
     return false;
 }
 
+bool FindObstacleAhead(CVehicle *vehicle, float &nearestAhead) {
+    if (!vehicle)
+        return false;
+
+    CEntity *nearby[32]{};
+    i16 count = 0;
+    const CVector position = vehicle->GetPosition();
+    CWorld::FindObjectsInRange(position, 22.0f, true, &count, 32, nearby,
+                               true, true, true, true, false);
+
+    const CVector forward = vehicle->GetAtDirection();
+    const float forwardLength = std::sqrt(forward.x * forward.x + forward.y * forward.y);
+    if (forwardLength < 0.001f)
+        return false;
+
+    const float fx = forward.x / forwardLength;
+    const float fy = forward.y / forwardLength;
+    nearestAhead = 22.0f;
+    bool found = false;
+
+    for (i16 i = 0; i < count; ++i) {
+        CEntity *entity = nearby[i];
+        if (!entity || entity == vehicle)
+            continue;
+
+        const CVector obstacle = entity->GetPosition();
+        const float dx = obstacle.x - position.x;
+        const float dy = obstacle.y - position.y;
+        const float ahead = dx * fx + dy * fy;
+        const float lateral = std::fabs(dx * fy - dy * fx);
+
+        // Ignore objects beside/behind the vehicle. The corridor is wider
+        // than the car itself to account for pedestrians and vehicle bodies.
+        if (ahead <= 1.0f || ahead > 22.0f || lateral > 3.0f)
+            continue;
+
+        if (ahead < nearestAhead) {
+            nearestAhead = ahead;
+            found = true;
+        }
+    }
+    return found;
+}
+
 void ApplyRoadFollowControl(CVehicle *vehicle) {
     if (!vehicle || !g_HasRouteTarget) {
         ReleaseVehicleControl();
@@ -176,6 +222,22 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
         brake = 1.0f;
     } else if (brake > 0.05f) {
         throttle = 0.0f;
+    }
+
+    // Basic collision protection: stop behind vehicles, pedestrians and
+    // world objects in the projected driving corridor. The AI resumes once
+    // the corridor clears; it does not attempt unsafe overtaking.
+    float obstacleDistance = 0.0f;
+    if (FindObstacleAhead(vehicle, obstacleDistance)) {
+        if (obstacleDistance < 4.5f) {
+            throttle = 0.0f;
+            brake = 1.0f;
+        } else if (obstacleDistance < 10.0f) {
+            throttle = 0.0f;
+            brake = std::max(brake, 0.65f);
+        } else if (obstacleDistance < 16.0f) {
+            throttle = std::min(throttle, 0.25f);
+        }
     }
 
     pad->NewState.ButtonCross = static_cast<i16>(throttle * 255.0f);
