@@ -78,8 +78,19 @@ void ApplyRoadFollowControl(CVehicle *vehicle) {
     const bool overspeed = speed > targetSpeed + 2.0f;
     const bool sharpTurn = std::fabs(angle) > 1.35f;
     const bool shouldBrake = overspeed || (sharpTurn && speed > 12.0f);
-    pad->NewState.ButtonCross = shouldBrake ? 0 : (sharpTurn ? 112 : 255);
-    pad->NewState.ButtonSquare = shouldBrake ? 255 : 0;
+    const float throttle = shouldBrake ? 0.0f : (sharpTurn ? 0.45f : 1.0f);
+    const float brake = shouldBrake ? 1.0f : 0.0f;
+
+    pad->NewState.ButtonCross = static_cast<i16>(throttle * 255.0f);
+    pad->NewState.ButtonSquare = static_cast<i16>(brake * 255.0f);
+
+    // Also feed the vehicle's resolved control fields. On some Android input
+    // layouts NewState can be rebuilt by the touch controller between pad
+    // update and vehicle physics; these fields provide a second path to the
+    // vehicle simulation for this player-driven vehicle only.
+    vehicle->m_fGasPedal = throttle;
+    vehicle->m_fBreakPedal = brake;
+    vehicle->m_fSteerAngle = steer;
 }
 }
 
