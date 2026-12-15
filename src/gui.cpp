@@ -18,20 +18,26 @@ void DrawMenu(float scale) {
         ImGui::TextDisabled("Autonomous driving prototype");
         ImGui::Separator();
 
-        ImGui::Checkbox("AI Driver ON", &settings.enabled);
+        bool changed = false;
+        changed |= ImGui::Checkbox("AI Driver ON", &settings.enabled);
         ImGui::Spacing();
         ImGui::Text("Speed limit: %.0f km/h", settings.speedLimitKmh);
         ImGui::SetNextItemWidth(-1.0f);
-        ImGui::SliderFloat("##speed", &settings.speedLimitKmh, 20.0f, 200.0f, "%.0f km/h");
+        changed |= ImGui::SliderFloat("##speed", &settings.speedLimitKmh, 20.0f, 200.0f, "%.0f km/h");
 
         const char *styles[] = {"Santai", "Normal", "Agresif"};
         int style = static_cast<int>(settings.style);
-        if (ImGui::Combo("Driving style", &style, styles, IM_ARRAYSIZE(styles)))
+        if (ImGui::Combo("Driving style", &style, styles, IM_ARRAYSIZE(styles))) {
             settings.style = static_cast<AIDriver::Style>(std::clamp(style, 0, 2));
+            changed = true;
+        }
 
-        ImGui::Checkbox("Prefer right lane", &settings.rightLane);
+        changed |= ImGui::Checkbox("Prefer right lane", &settings.rightLane);
+        if (changed)
+            AIDriver::SaveSettings();
+
         ImGui::Separator();
-        ImGui::TextWrapped("Vehicle control is safety-locked until road navigation and input timing are validated for this game build.");
+        ImGui::TextWrapped("Vehicle control remains safety-locked until road navigation and input timing are validated for this game build.");
         if (ImGui::Button("Close", ImVec2(-1.0f, 42.0f * scale)))
             g_Open = false;
     }
