@@ -313,7 +313,7 @@ void Update() {
             const float tx = g_RouteTarget.x - position.x;
             const float ty = g_RouteTarget.y - position.y;
             if (!g_HasRouteTarget || (tx * tx + ty * ty) < 100.0f) {
-                if (!RoadNavigation::GetNextRoadTarget(vehicle, g_WaypointTarget, g_RouteTarget, g_RouteNode)) {
+                if (!RoadNavigation::GetNextRoadTarget(vehicle, g_WaypointTarget, g_RouteTarget, g_RouteNode, g_Settings.rightLane)) {
                     // Direct steering is only a short-range fallback. Never
                     // send the vehicle across the map when road nodes are absent.
                     if (markerDistance > 35.0f) {
