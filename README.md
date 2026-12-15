@@ -21,11 +21,12 @@ AML plugin project for GTA San Andreas Android.
 - Stops near the waypoint (10 metre arrival radius).
 - AI is OFF by default.
 - When AI is disabled, the waypoint is missing, or the player no longer drives the vehicle, the plugin releases its direct gas, brake and steering commands and releases its requested path sectors.
+- Basic forward-corridor detection stops behind vehicles, pedestrians and world objects; it waits for the corridor to clear rather than attempting risky overtaking.
 - Temporary test speed cap: 40 km/h. Style caps are 25 km/h (Santai), 32 km/h (Normal), and 40 km/h (Agresif).
 
 ## Not implemented / not verified
 
-This is not yet a complete autonomous driving system. Traffic, pedestrian and obstacle avoidance, traffic-light compliance, overtaking, stuck recovery and motorcycle-specific handling are not implemented. Right-lane preference is a small approximate offset from the road path, not full lane-graph selection. Runtime behavior and the road-node ordering must still be verified in GTA SA Android on a real device. A successful native build only confirms compilation and packaging; it does not prove in-game driving works.
+This is not yet a complete autonomous driving system. Basic stopping for objects in the forward corridor is implemented, but steering around obstacles, safe overtaking, traffic-light compliance, stuck recovery and motorcycle-specific handling are not implemented. Right-lane preference is a small approximate offset from the road path, not full lane-graph selection. Runtime behavior and the road-node ordering must still be verified in GTA SA Android on a real device. A successful native build only confirms compilation and packaging; it does not prove in-game driving works.
 
 ## Build and installation
 
