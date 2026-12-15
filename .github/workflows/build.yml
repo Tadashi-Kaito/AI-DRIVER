@@ -39,6 +39,7 @@ jobs:
           cp ai-driver/src/ai_driver.cpp ai-driver/src/ai_driver.h ai-driver/src/road_navigation.cpp ai-driver/src/road_navigation.h ai-driver/src/gui.cpp ai-driver/src/gui.h build/src/
           sed -i 's/LOCAL_MODULE    := modtemplate/LOCAL_MODULE    := aidriver/' build/Android.mk
           sed -i '/src\/logic.cpp/a\                   src/ai_driver.cpp \\' build/Android.mk
+          sed -i '/src\\/ai_driver.cpp/a\\                   src/road_navigation.cpp \\\\' build/Android.mk
           ndk-build NDK_PROJECT_PATH=build APP_BUILD_SCRIPT=build/Android.mk NDK_APPLICATION_MK=build/Application.mk NDK_DEBUG=0
 
       - name: Stage libraries
