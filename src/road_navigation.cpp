@@ -48,13 +48,12 @@ bool GetNextRoadTarget(CVehicle *vehicle, const CVector &destination, CVector &t
 
     CNodeAddress route[kMaxRouteNodes];
     i16 routeCount = 0;
-    float routeDistance = 0.0f;
     CNodeAddress noTargetNode;
     noTargetNode.Clear();
 
     // Ask GTA's own pathfinder for a road route to the map marker.
     paths.DoPathSearch(kVehicleGraph, position, currentNode, destination,
-                       route, &routeCount, kMaxRouteNodes, &routeDistance,
+                       route, &routeCount, kMaxRouteNodes, nullptr,
                        80.0f, nullptr, 10000.0f, true, noTargetNode, false, false);
 
     if (routeCount <= 0)
