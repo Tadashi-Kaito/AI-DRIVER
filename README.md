@@ -22,6 +22,8 @@ AML plugin project for GTA San Andreas Android.
 - AI is OFF by default.
 - When AI is disabled, the waypoint is missing, or the player no longer drives the vehicle, the plugin releases its direct gas, brake and steering commands and releases its requested path sectors.
 - Basic forward-corridor detection stops behind vehicles, pedestrians and world objects; it waits for the corridor to clear rather than attempting risky overtaking.
+- Detects GTA traffic-light models and uses the game’s current signal phase to stop at red and at yellow when stopping distance permits.
+- Applies gentler steering and a 32 km/h test cap to bikes and BMX.
 - Temporary test speed cap: 40 km/h. Style caps are 25 km/h (Santai), 32 km/h (Normal), and 40 km/h (Agresif).
 
 ## Not implemented / not verified
